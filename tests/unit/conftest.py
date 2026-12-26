@@ -104,7 +104,7 @@ def make_appointment(
 
 class FakeSimpleRepo:
     """Fakes `BaseRepository` subclasses that only ever need
-    `get_by_id`/`list_by_dealer`/`lock_for_update` (Dealer, Vehicle,
+    `get_by_id`/`list_all`/`list_by_dealer`/`lock_for_update` (Dealer, Vehicle,
     ServiceType, Technician, ServiceBay repos)."""
 
     def __init__(self, items: list | None = None) -> None:
@@ -115,6 +115,9 @@ class FakeSimpleRepo:
 
     def get_by_id(self, id: uuid.UUID):
         return self._store.get(id)
+
+    def list_all(self) -> list:
+        return list(self._store.values())
 
     def list_by_dealer(self, dealer_id: uuid.UUID) -> list:
         return sorted(

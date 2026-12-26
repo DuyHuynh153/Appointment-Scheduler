@@ -72,6 +72,20 @@ docker compose exec api python scripts/seed.py
 
 The script is idempotent — it skips silently if data already exists.
 
+### Web UI
+
+A small React app in `frontend/` books, lists and cancels appointments. It needs
+Node.js 20.19+ (or 22.12+), and the API running on port 8000 with seed data:
+
+```bash
+cd frontend
+npm install
+npm run dev      # http://localhost:5173
+```
+
+The dev server proxies `/api` to `http://localhost:8000`, so no CORS setup is
+needed. Set `API_URL` to use another backend.
+
 **Ready-to-use curl example** (book a 30-minute oil change):
 
 ```bash
@@ -117,6 +131,11 @@ All endpoints are under `/api/v1`. Every error uses the shape
 | `GET` | `/appointments/{id}` | Get single appointment | 200 | 404 |
 | `DELETE` | `/appointments/{id}` | Cancel appointment (soft delete) | 204 | 404, 409 |
 | `GET` | `/availability` | List open slots for dealer + service type + date | 200 | 404 |
+| `GET` | `/dealers` | List dealers | 200 | — |
+| `GET` | `/service-types` | List service types | 200 | — |
+| `GET` | `/dealers/{id}/vehicles` | List a dealer's vehicles | 200 | 404 |
+| `GET` | `/dealers/{id}/technicians` | List a dealer's technicians | 200 | 404 |
+| `GET` | `/dealers/{id}/bays` | List a dealer's service bays | 200 | 404 |
 | `GET` | `/health` | Liveness + DB connectivity probe | 200 | 503 |
 
 **`POST /appointments` request body:**

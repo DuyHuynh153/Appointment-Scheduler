@@ -11,6 +11,7 @@ yet.
 """
 from app.services.availability import AvailabilityService
 from app.services.booking import BookingService
+from app.services.catalog import CatalogService
 
-__all__ = ["AvailabilityService", "BookingService"]
+__all__ = ["AvailabilityService", "BookingService", "CatalogService"]
 

@@ -1,0 +1,74 @@
+name: ui-infra
+
+# Create or destroy the UI test stack (docs/ui-implementation.md).
+on:
+    workflow_dispatch:
+        inputs:
+            action:
+                description: Terraform action
+                type: choice
+                options: [plan, apply, destroy]
+                default: plan
+
+permissions:
+    id-token: write # required for OIDC
+    contents: read
+
+# Shared with ui-deploy.yml, so a deploy never runs during a destroy.
+concurrency:
+    group: ui-test
+    cancel-in-progress: false
+
+env:
+    TF_IN_AUTOMATION: "1"
+    TF_INPUT: "0"
+
+jobs:
+    terraform:
+        runs-on: ubuntu-latest
+        # The AWS role trusts only this branch.
+        if: github.ref == 'refs/heads/master'
+        defaults:
+            run:
+                working-directory: infra/ui-test
+
+        steps:
+            - uses: actions/checkout@v4
+
+            - uses: hashicorp/setup-terraform@v3
+              with:
+                  terraform_version: "1.13.4"
+                  terraform_wrapper: false
+
+            - uses: aws-actions/configure-aws-credentials@v4
+              with:
+                  role-to-assume: ${{ vars.AWS_UI_ROLE_ARN }}
+                  aws-region: ${{ vars.AWS_REGION }}
+
+            - run: terraform fmt -check
+
+            - run: terraform init -backend-config="bucket=${{ vars.TF_STATE_BUCKET }}"
+
+            - run: terraform validate
+
+            - name: Terraform plan
+              if: inputs.action == 'plan'
+              run: terraform plan
+
+            - name: Terraform apply
+              if: inputs.action == 'apply'
+              run: terraform apply -auto-approve
+
+            - name: Show outputs
+              if: inputs.action == 'apply'
+              run: |
+                  {
+                    echo '### Outputs'
+                    echo '```'
+                    terraform output
+                    echo '```'
+                  } >> "$GITHUB_STEP_SUMMARY"
+
+            - name: Terraform destroy
+              if: inputs.action == 'destroy'
+              run: terraform destroy -auto-approve

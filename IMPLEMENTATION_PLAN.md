@@ -67,7 +67,7 @@ Explicitly out of scope, with rationale:
 | Notifications (email/SMS)            | No delivery channel specified; out of the core booking domain.                                                                                          |
 | OpenTelemetry / Prometheus / Grafana | Correlation ID + structured logs already demonstrate observability _thinking_; full metrics/tracing stack is disproportionate to a 1-week solo project. |
 | Multi-language / i18n                | Single-locale assumption keeps validation and error messages simple.                                                                                    |
-| Frontend / UI                        | Backend-only assessment.                                                                                                                                |
+| Frontend / UI                        | Backend-only assessment. **Superseded 2026-12-22:** a small React UI now lives in `frontend/` (ADR-007).                                                |
 
 If asked in interview _"why not X?"_, the standard answer is: _"Given the one-week scope, I prioritized correctness and clarity of the core booking domain over infrastructure breadth. X would be justified once we have [multi-service / real traffic / compliance] pressure, which doesn't exist yet."_
 
@@ -269,6 +269,12 @@ All endpoints are versioned under `/api/v1`. No implementation details below —
 - **Query params:** `dealer_id`, `service_type_id`, `date` (or date range).
 - **Validation:** dealer and service type must exist; date range bounded (e.g., max 7 days) to keep the query cheap.
 - **Expected response:** `200 OK` with a list of candidate time slots and/or count of available technicians/bays per slot.
+
+### Catalog (read-only reference data)
+
+- **Purpose:** Give a client the names behind the ids used above (needed by the UI in `frontend/`).
+- **Endpoints:** `GET /api/v1/dealers`, `GET /api/v1/service-types`, and `GET /api/v1/dealers/{dealer_id}/vehicles`, `/technicians`, `/bays`.
+- **Expected response:** `200 OK` with an array sorted by name; `404` if the dealer does not exist.
 
 ### `GET /health`
 

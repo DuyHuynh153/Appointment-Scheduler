@@ -12,3 +12,9 @@ output "aws_region" {
   description = "Set as GitHub variable AWS_REGION"
   value       = var.aws_region
 }
+
+
+output "ui_role_arn" {
+  description = "Set as the GitHub variable AWS_UI_ROLE_ARN"
+  value       = aws_iam_role.ui_test.arn
+}

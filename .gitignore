@@ -22,3 +22,6 @@ tfplan
 *.zip
 
 infra/sqs-lambda-test/build/
+
+# private note
+*.local.md
