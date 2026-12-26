@@ -13,6 +13,7 @@ from app.core.config import Settings, get_settings
 from app.db.session import get_db as _get_db
 from app.services.availability import AvailabilityService
 from app.services.booking import BookingService
+from app.services.catalog import CatalogService
 
 __all__ = [
     "get_settings",
@@ -20,6 +21,7 @@ __all__ = [
     "Settings",
     "get_booking_service",
     "get_availability_service",
+    "get_catalog_service",
 ]
 
 
@@ -41,3 +43,6 @@ def get_availability_service(
 ) -> AvailabilityService:
     return AvailabilityService(db, settings=settings)
 
+
+def get_catalog_service(db: Session = Depends(get_db)) -> CatalogService:
+    return CatalogService(db)

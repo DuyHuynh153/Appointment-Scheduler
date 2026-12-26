@@ -14,7 +14,7 @@ flowchart LR
     System -->|SQL| DB[(PostgreSQL)]
 ```
 
-The system is a single backend service consumed by an API client (no UI in scope). It owns all appointment/scheduling state in PostgreSQL and has no external service dependencies (no email, no payment, no third-party APIs).
+The system is a single backend service consumed by an API client, including the small React UI in `frontend/` (ADR-007). It owns all appointment/scheduling state in PostgreSQL and has no external service dependencies (no email, no payment, no third-party APIs).
 
 ---
 
