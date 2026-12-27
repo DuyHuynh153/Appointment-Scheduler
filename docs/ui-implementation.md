@@ -11,7 +11,7 @@ Tracks the web UI and its versioned deployment on AWS. Decisions about the UI it
 | 2. Prepare the repository     | Done                |
 | 3. AWS infrastructure         | Done                |
 | 4. Deploy and switch workflow | Done                |
-| 5. Test on AWS, then destroy  | Done                |
+| 5. Test on AWS, then destroy  | In progress         |
 
 ## Goal
 
@@ -77,8 +77,9 @@ Browser → CloudFront ─ /releases/* → S3, path unchanged
 - [x] Deploy the first version: the site shows it (deployed as `V1`; names are case-sensitive)
 - [x] Deploy `V2`: the site shows `V2` after a reload
 - [x] Switch to `V1`: the site shows `V1`, with no build
-- [x] Switch to a version that does not exist: the workflow fails and the site is unchanged
-- [x] Run `ui-infra` with `destroy`, then check that nothing is left
+- [ ] Switch to a version that does not exist: the workflow fails and the site is unchanged
+- [ ] Run `ui-infra` with `destroy`, then check that nothing is left. Kept running for now: phase C of
+      [api-implementation.md](api-implementation.md) uses this stack
 
 Workflows can be started only once they are on `master`, and the AWS role trusts only `master`,
 so phases 2 to 4 must be merged first.

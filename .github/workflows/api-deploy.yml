@@ -1,0 +1,152 @@
+name: api-deploy
+
+# Deploy an existing API image, or roll back by choosing an older version
+# (docs/api-implementation.md). Needs the stack created by api-infra.yml.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Image version on Docker Hub, e.g. 0.1.0-rc.2
+        required: true
+        type: string
+
+permissions:
+  id-token: write   # required for OIDC
+  contents: read
+
+# Shared with api-infra.yml, so a deploy never runs during a destroy.
+concurrency:
+  group: api-dev
+  cancel-in-progress: false
+
+env:
+  VERSION: ${{ inputs.version }}
+  IMAGE: ${{ vars.DOCKERHUB_USERNAME }}/appointment-scheduler:${{ inputs.version }}
+
+defaults:
+  run:
+    shell: bash   # also stops when a command inside a pipe fails
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    # The AWS role trusts only this branch.
+    if: github.ref == 'refs/heads/master'
+    steps:
+      - name: Validate version
+        run: |
+          if [[ ! "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-rc\.[0-9]+)?$ ]]; then
+            echo "::error::Use X.Y.Z or X.Y.Z-rc.N"
+            exit 1
+          fi
+
+      # No login here, because ECS also pulls without one.
+      - name: Check that the image exists
+        run: |
+          if ! docker buildx imagetools inspect "$IMAGE" > /dev/null; then
+            echo "::error::Cannot read $IMAGE: wrong version, or a private repository"
+            exit 1
+          fi
+
+      - uses: actions/checkout@v4
+
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.13.4"
+          terraform_wrapper: false
+
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_API_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+
+      - name: Read stack outputs
+        working-directory: infra/api
+        run: |
+          terraform init -input=false -backend-config="bucket=${{ vars.TF_STATE_BUCKET }}"
+          cluster=$(terraform output -raw cluster)
+          service=$(terraform output -raw service)
+          target_group=$(terraform output -raw target_group_arn)
+          {
+            echo "CLUSTER=$cluster"
+            echo "SERVICE=$service"
+            echo "TARGET_GROUP=$target_group"
+          } >> "$GITHUB_ENV"
+
+      # Copy the latest revision and change only the image and VERSION. The task
+      # definition family has the same name as the service.
+      - name: Register the task definition
+        run: |
+          aws ecs describe-task-definition --task-definition "$SERVICE" \
+            --query taskDefinition --output json > current.json
+
+          jq --arg image "$IMAGE" --arg version "$VERSION" '
+            .containerDefinitions[0].image = $image
+            | .containerDefinitions[0].environment |=
+                (map(select(.name != "VERSION")) + [{name: "VERSION", value: $version}])
+            | del(.taskDefinitionArn, .revision, .status, .requiresAttributes,
+                  .compatibilities, .registeredAt, .registeredBy)
+          ' current.json > new.json
+
+          arn=$(aws ecs register-task-definition --cli-input-json file://new.json \
+            --query taskDefinition.taskDefinitionArn --output text)
+          echo "TASK_DEFINITION=$arn" >> "$GITHUB_ENV"
+          echo "Registered $arn"
+    
+      - name: Run migrations
+        run: |
+          network=$(aws ecs describe-services --cluster "$CLUSTER" --services "$SERVICE" \
+            --query 'services[0].networkConfiguration' --output json)
+
+          task=$(aws ecs run-task --cluster "$CLUSTER" --launch-type FARGATE \
+            --task-definition "$TASK_DEFINITION" --network-configuration "$network" \
+            --overrides '{"containerOverrides":[{"name":"api","command":["alembic","upgrade","head"]}]}' \
+            --query 'tasks[0].taskArn' --output text)
+          if [ "$task" = "None" ]; then
+            echo "::error::ECS could not start the migration task"
+            exit 1
+          fi
+
+          aws ecs wait tasks-stopped --cluster "$CLUSTER" --tasks "$task"
+          aws logs tail "/ecs/$SERVICE" --since 15m \
+            --log-stream-names "api/api/${task##*/}" || true
+
+          result=$(aws ecs describe-tasks --cluster "$CLUSTER" --tasks "$task" \
+            --query 'tasks[0].[containers[0].exitCode, stoppedReason]' --output text)
+          if [ "${result%%$'\t'*}" != "0" ]; then
+            echo "::error::Migration failed, the running version is unchanged: $result"
+            exit 1
+          fi
+
+      - name: Update the service
+        run: |
+          aws ecs update-service --cluster "$CLUSTER" --service "$SERVICE" \
+            --task-definition "$TASK_DEFINITION" --desired-count 1 > /dev/null
+
+          # Not "aws ecs wait services-stable": it also succeeds after a rollback.
+          for _ in {1..60}; do
+            state=$(aws ecs describe-services --cluster "$CLUSTER" --services "$SERVICE" \
+              --query "services[0].deployments[?taskDefinition=='$TASK_DEFINITION'].rolloutState | [0]" \
+              --output text)
+            echo "Rollout: $state"
+            if [ "$state" = "COMPLETED" ]; then exit 0; fi
+            if [ "$state" != "IN_PROGRESS" ]; then break; fi
+            sleep 10
+          done
+
+          aws ecs describe-services --cluster "$CLUSTER" --services "$SERVICE" \
+            --query 'services[0].events[:5].message' --output text
+          echo "::error::$VERSION did not become healthy (rollout: $state)"
+          exit 1
+
+      # The load balancer accepts only CloudFront, so ask AWS instead of
+      # calling /health from here. A healthy target answered 200 on /health.
+      - name: Check the running version
+        run: |
+          healthy=$(aws elbv2 describe-target-health --target-group-arn "$TARGET_GROUP" \
+            --query "length(TargetHealthDescriptions[?TargetHealth.State=='healthy'])" --output text)
+          if [ "$healthy" -lt 1 ]; then
+            echo "::error::No healthy task behind the load balancer"
+            exit 1
+          fi
+          echo "\`$SERVICE\` now runs \`$IMAGE\`" >> "$GITHUB_STEP_SUMMARY"

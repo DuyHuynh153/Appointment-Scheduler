@@ -7,8 +7,8 @@ Tracks the deployment of the backend API on AWS. Versions and images are describ
 
 | Phase                        | Status      |
 | ---------------------------- | ----------- |
-| A. Foundation                | Not started |
-| B. Run the API               | Not started |
+| A. Foundation                | Done        |
+| B. Run the API               | In progress |
 | C. Connect the UI and test   | Not started |
 
 ## Goal
@@ -69,12 +69,12 @@ Secrets Manager.
 
 ## Phase A: Foundation
 
-- [ ] `infra/bootstrap`: add the role `gha-api-dev`, trusted only from `master`. Applied locally, once
-- [ ] Set the GitHub variable `AWS_API_ROLE_ARN`
-- [ ] `infra/api`: VPC, public and private subnets in two availability zones, security groups
-- [ ] `infra/api`: RDS PostgreSQL 16 without public access, and `DATABASE_URL` in Secrets Manager
-- [ ] `.github/workflows/api-infra.yml`: manual `plan` / `apply` / `destroy`
-- [ ] `release.yml`: add `.github/workflows/api-*.yml` to `paths-ignore`, so a workflow-only change
+- [x] `infra/bootstrap`: add the role `gha-api-dev`, trusted only from `master`. Applied locally, once
+- [x] Set the GitHub variable `AWS_API_ROLE_ARN`
+- [x] `infra/api`: VPC, public and private subnets in two availability zones, security groups
+- [x] `infra/api`: RDS PostgreSQL 16 without public access, and `DATABASE_URL` in Secrets Manager
+- [x] `.github/workflows/api-infra.yml`: manual `plan` / `apply` / `destroy`
+- [x] `release.yml`: add `.github/workflows/api-*.yml` to `paths-ignore`, so a workflow-only change
       creates no RC
 
 **Done when:** `apply` succeeds and the database is `available`.
@@ -97,7 +97,7 @@ uses the target health and the version of the running task.
 ## Phase C: Connect the UI and test
 
 - [ ] `infra/ui-test`: send `/api/*` to the load balancer, with caching off and all methods allowed
-- [ ] Run `ui-infra` and `ui-deploy` again, because the UI stack was destroyed
+- [ ] Run `ui-infra` with `apply` to add the route; the UI stack is still running
 - [ ] Load the sample data with `scripts/seed.py` as a one-off ECS task
 - [ ] Book, list and cancel an appointment from the hosted UI
 - [ ] Deploy a second version, then roll back to the first
