@@ -121,7 +121,8 @@ jobs:
       - name: Update the service
         run: |
           aws ecs update-service --cluster "$CLUSTER" --service "$SERVICE" \
-            --task-definition "$TASK_DEFINITION" --desired-count 1 > /dev/null
+            --task-definition "$TASK_DEFINITION" --desired-count 1 \
+            --enable-execute-command > /dev/null
 
           # Not "aws ecs wait services-stable": it also succeeds after a rollback.
           for _ in {1..60}; do

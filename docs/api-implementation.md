@@ -8,8 +8,8 @@ Tracks the deployment of the backend API on AWS. Versions and images are describ
 | Phase                        | Status      |
 | ---------------------------- | ----------- |
 | A. Foundation                | Done        |
-| B. Run the API               | In progress |
-| C. Connect the UI and test   | Not started |
+| B. Run the API               | Done        |
+| C. Connect the UI and test   | In progress |
 
 ## Goal
 
@@ -40,10 +40,10 @@ Which one to run:
 merge to master
   → release.yml: image X.Y.Z-rc.N on Docker Hub
   → api-deploy.yml (version = X.Y.Z-rc.N)
-      1. Run migrations as a one-off ECS task; on failure, stop: the old version keeps running
-      2. Register a task definition with the new image
+      1. Register a task definition with the new image; nothing uses it yet
+      2. Run migrations as a one-off ECS task; on failure, stop: the old version keeps running
       3. Update the service: start the new task, wait for /health, stop the old task
-      4. Smoke test: /health returns the expected version
+      4. Check that the load balancer reports a healthy task
 ```
 
 ## Request flow
@@ -81,12 +81,12 @@ Secrets Manager.
 
 ## Phase B: Run the API
 
-- [ ] `infra/api`: load balancer with a `/health` check, reachable only from CloudFront
-- [ ] `infra/api`: ECS cluster, task definition, service and a log group with limited retention
-- [ ] The service starts only `uvicorn`; the image's default command also runs migrations
-- [ ] The service is created with 0 tasks, and Terraform ignores later changes to its task
+- [x] `infra/api`: load balancer with a `/health` check, reachable only from CloudFront
+- [x] `infra/api`: ECS cluster, task definition, service and a log group with limited retention
+- [x] The service starts only `uvicorn`; the image's default command also runs migrations
+- [x] The service is created with 0 tasks, and Terraform ignores later changes to its task
       definition and task count
-- [ ] `.github/workflows/api-deploy.yml`: the four steps of the deploy flow. The first deploy
+- [x] `.github/workflows/api-deploy.yml`: the four steps of the deploy flow. The first deploy
       raises the task count to 1 after the migrations
 
 The load balancer cannot be opened from a browser or a GitHub runner. Until Phase C, the smoke test
@@ -96,9 +96,13 @@ uses the target health and the version of the running task.
 
 ## Phase C: Connect the UI and test
 
-- [ ] `infra/ui-test`: send `/api/*` to the load balancer, with caching off and all methods allowed
+- [x] `infra/ui-test`: send `/api/*` to the load balancer, with caching off and all methods allowed
+- [x] Set the GitHub variable `API_DOMAIN` to the load balancer address. The address changes when the
+      API stack is re-created: update the variable, then run `ui-infra` with `apply`
+- [ ] Run `api-infra` with `apply`, then `api-deploy`, so the tasks allow a database tunnel
 - [ ] Run `ui-infra` with `apply` to add the route; the UI stack is still running
-- [ ] Load the sample data with `scripts/seed.py` as a one-off ECS task
+- [ ] View the database from a local computer ([database-access.md](database-access.md))
+- [x] Load the sample data with `scripts/seed.py` as a one-off ECS task
 - [ ] Book, list and cancel an appointment from the hosted UI
 - [ ] Deploy a second version, then roll back to the first
 - [ ] Deploy a version that does not exist: the workflow fails and the running version is unchanged
@@ -137,8 +141,3 @@ session.
 - `/health` fails when the database is down, so ECS also replaces tasks during a database outage.
 - Traffic between CloudFront and the load balancer is plain HTTP, because there is no custom domain
   for a certificate.
-
-## Open question
-
-- Is the Docker Hub image public or private? This plan assumes public. A private image needs
-  registry credentials in Secrets Manager, added in Phase B.
