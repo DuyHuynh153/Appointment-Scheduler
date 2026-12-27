@@ -14,10 +14,11 @@ on:
       - "frontend/**"
       - ".github/workflows/sqs-lambda-test.yml"
       - ".github/workflows/ui-*.yml"
+      - ".github/workflows/api-*.yml"
   workflow_dispatch:
 
 permissions:
-  contents: write   # create tags and releases
+  contents: write # create tags and releases
 
 # Shared with promote.yml so two runs never compute versions at the same time.
 concurrency:
@@ -36,7 +37,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 0   # full history and tags for the version calculation
+          fetch-depth: 0 # full history and tags for the version calculation
 
       - name: Skip if this commit already has an RC
         id: existing

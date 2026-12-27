@@ -3,15 +3,15 @@
 Tracks the web UI and its versioned deployment on AWS. Decisions about the UI itself are in
 [ADR-007](ADR/ADR-007.md); how to run it locally is in the [README](../README.md#web-ui).
 
-**Last updated:** 2026-12-23
+**Last updated:** 2026-12-27
 
 | Phase                         | Status              |
 | ----------------------------- | ------------------- |
-| 1. Catalog API and local UI   | Done, not committed |
-| 2. Prepare the repository     | Not started         |
-| 3. AWS infrastructure         | Not started         |
-| 4. Deploy and switch workflow | Not started         |
-| 5. Test on AWS, then destroy  | Not started         |
+| 1. Catalog API and local UI   | Done                |
+| 2. Prepare the repository     | Done                |
+| 3. AWS infrastructure         | Done                |
+| 4. Deploy and switch workflow | Done                |
+| 5. Test on AWS, then destroy  | Done                |
 
 ## Goal
 
@@ -26,8 +26,8 @@ after use.
 - [x] React app in `frontend/`: book, list, filter and cancel appointments
 - [x] Dark mode switch: follows the system until used, then remembers the choice
 - [x] Checked in Chrome against a real API and PostgreSQL
-- [ ] Check with the Docker Compose stack
-- [ ] Commit and open a PR
+- [x] Check with the Docker Compose stack
+- [x] Commit and open a PR
 
 ## Phase 2: Prepare the repository
 
@@ -48,13 +48,13 @@ Browser → CloudFront ─ /releases/* → S3, path unchanged
                                      → S3 /releases/<active>/index.html
 ```
 
-- [ ] `infra/bootstrap`: add a role `gha-ui-test`, trusted only from `master`, limited to the UI
+- [x] `infra/bootstrap`: add a role `gha-ui-test`, trusted only from `master`, limited to the UI
       resources and its own Terraform state. Applied locally, once
-- [ ] `infra/ui-test`: private S3 bucket (`force_destroy`), CloudFront distribution, CloudFront
+- [x] `infra/ui-test`: private S3 bucket (`force_destroy`), CloudFront distribution, CloudFront
       Function and CloudFront KeyValueStore
-- [ ] Terraform creates the KV but not the `active` key, so `apply` never undoes a version switch
-- [ ] The function returns a clear 503 page while `active` is not set
-- [ ] `.github/workflows/ui-infra.yml`: manual `plan` / `apply` / `destroy`
+- [x] Terraform creates the KV but not the `active` key, so `apply` never undoes a version switch
+- [x] The function returns a clear 503 page while `active` is not set
+- [x] `.github/workflows/ui-infra.yml`: manual `plan` / `apply` / `destroy`
 
 ## Phase 4: Deploy and switch workflow
 
@@ -65,20 +65,20 @@ Browser → CloudFront ─ /releases/* → S3, path unchanged
 | `deploy` | Build, upload to `/releases/<version>/`, then set `active` |
 | `switch` | Check that the version exists in S3, then set `active`     |
 
-- [ ] Build with the Vite base path `/releases/<version>/`, so a page always loads its own JS and CSS
-- [ ] `deploy` refuses to overwrite an existing version
-- [ ] Upload `index.html` last, and set `active` only after the upload succeeds
-- [ ] Cache headers: `no-cache` for `index.html`, one year and `immutable` for assets
-- [ ] Show the running version in the UI, so a switch is visible
+- [x] Build with the Vite base path `/releases/<version>/`, so a page always loads its own JS and CSS
+- [x] `deploy` refuses to overwrite an existing version
+- [x] Upload `index.html` last, and set `active` only after the upload succeeds
+- [x] Cache headers: `no-cache` for `index.html`, one year and `immutable` for assets
+- [x] Show the running version in the UI, so a switch is visible
 
 ## Phase 5: Test on AWS, then destroy
 
-- [ ] Run `ui-infra` with `apply`
-- [ ] Deploy `v1`: the site shows `v1`
-- [ ] Deploy `v2`: the site shows `v2` after a reload
-- [ ] Switch to `v1`: the site shows `v1`, with no build
-- [ ] Switch to a version that does not exist: the workflow fails and the site is unchanged
-- [ ] Run `ui-infra` with `destroy`, then check that nothing is left
+- [x] Run `ui-infra` with `apply`
+- [x] Deploy the first version: the site shows it (deployed as `V1`; names are case-sensitive)
+- [x] Deploy `V2`: the site shows `V2` after a reload
+- [x] Switch to `V1`: the site shows `V1`, with no build
+- [x] Switch to a version that does not exist: the workflow fails and the site is unchanged
+- [x] Run `ui-infra` with `destroy`, then check that nothing is left
 
 Workflows can be started only once they are on `master`, and the AWS role trusts only `master`,
 so phases 2 to 4 must be merged first.

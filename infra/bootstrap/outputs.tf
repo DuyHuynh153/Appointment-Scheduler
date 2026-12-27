@@ -18,3 +18,8 @@ output "ui_role_arn" {
   description = "Set as the GitHub variable AWS_UI_ROLE_ARN"
   value       = aws_iam_role.ui_test.arn
 }
+
+output "api_role_arn" {
+  description = "Set as the GitHub variable AWS_API_ROLE_ARN"
+  value       = aws_iam_role.api_dev.arn
+}
