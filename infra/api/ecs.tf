@@ -46,6 +46,33 @@ resource "aws_iam_role_policy" "read_database_url" {
 }
 
 # ---------------------------------------------------------------
+# Role of the running container: only what an SSM tunnel needs
+# ---------------------------------------------------------------
+
+data "aws_iam_policy_document" "ssm_tunnel" {
+  statement {
+    actions = [
+      "ssmmessages:CreateControlChannel",
+      "ssmmessages:CreateDataChannel",
+      "ssmmessages:OpenControlChannel",
+      "ssmmessages:OpenDataChannel",
+    ]
+    resources = ["*"] # these actions cannot be limited to a resource
+  }
+}
+
+resource "aws_iam_role" "task" {
+  name               = "${var.name_prefix}-ecs-task"
+  assume_role_policy = data.aws_iam_policy_document.ecs_tasks_trust.json
+}
+
+resource "aws_iam_role_policy" "ssm_tunnel" {
+  name   = "ssm-tunnel"
+  role   = aws_iam_role.task.id
+  policy = data.aws_iam_policy_document.ssm_tunnel.json
+}
+
+# ---------------------------------------------------------------
 # Task definition: a template, api-deploy.yml sets the real image
 # ---------------------------------------------------------------
 
@@ -56,6 +83,7 @@ resource "aws_ecs_task_definition" "api" {
   cpu                      = 256 # 0.25 vCPU
   memory                   = 512 # MB
   execution_role_arn       = aws_iam_role.execution.arn
+  task_role_arn            = aws_iam_role.task.arn
 
   runtime_platform {
     operating_system_family = "LINUX"
@@ -126,7 +154,7 @@ resource "aws_ecs_service" "api" {
 
   # api-deploy.yml owns these two; without this, "apply" would undo a deploy.
   lifecycle {
-    ignore_changes = [task_definition, desired_count]
+    ignore_changes = [task_definition, desired_count, enable_execute_command]
   }
 
   # ECS rejects a target group that no load balancer uses yet.

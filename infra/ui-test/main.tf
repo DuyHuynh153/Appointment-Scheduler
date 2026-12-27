@@ -82,6 +82,13 @@ data "aws_cloudfront_cache_policy" "optimized" {
   name = "Managed-CachingOptimized"
 }
 
+data "aws_cloudfront_cache_policy" "disabled" {
+  name = "Managed-CachingDisabled"
+}
+
+data "aws_cloudfront_origin_request_policy" "all_viewer" {
+  name = "Managed-AllViewer"
+}
 
 resource "aws_cloudfront_distribution" "ui" {
   enabled = true
@@ -91,6 +98,24 @@ resource "aws_cloudfront_distribution" "ui" {
     origin_id                = "releases"
     domain_name              = aws_s3_bucket.ui.bucket_regional_domain_name
     origin_access_control_id = aws_cloudfront_origin_access_control.ui.id
+  }
+
+
+  # The API stack is separate and often destroyed, so this origin is optional.
+  dynamic "origin" {
+    for_each = var.api_domain == "" ? [] : [var.api_domain]
+
+    content {
+      origin_id   = "api"
+      domain_name = origin.value
+
+      custom_origin_config {
+        origin_protocol_policy = "http-only" # the load balancer has no certificate
+        http_port              = 80
+        https_port             = 443
+        origin_ssl_protocols   = ["TLSv1.2"]
+      }
+    }
   }
 
   default_cache_behavior {
@@ -107,6 +132,23 @@ resource "aws_cloudfront_distribution" "ui" {
       function_arn = aws_cloudfront_function.router.arn
     }
   }
+
+
+  # Checked before the default behavior, so the router function does not run.
+  dynamic "ordered_cache_behavior" {
+    for_each = var.api_domain == "" ? [] : [var.api_domain]
+
+    content {
+      path_pattern             = "/api/*"
+      target_origin_id         = "api"
+      viewer_protocol_policy   = "https-only"
+      allowed_methods          = ["GET", "HEAD", "OPTIONS", "PUT", "POST", "PATCH", "DELETE"]
+      cached_methods           = ["GET", "HEAD"]
+      cache_policy_id          = data.aws_cloudfront_cache_policy.disabled.id
+      origin_request_policy_id = data.aws_cloudfront_origin_request_policy.all_viewer.id
+    }
+  }
+
   restrictions {
     geo_restriction {
       restriction_type = "none"

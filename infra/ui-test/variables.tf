@@ -9,3 +9,9 @@ variable "name_prefix" {
   type        = string
   default     = "ui-test"
 }
+
+variable "api_domain" {
+  description = "DNS name of the API load balancer; empty = no API"
+  type        = string
+  default     = ""
+}
